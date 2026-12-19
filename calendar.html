@@ -35,12 +35,20 @@
   .toolbar input[type=color]{width:30px;height:26px;border:1px solid #cfd4da;border-radius:6px;padding:1px;background:#fff}
   .nav{display:flex;gap:4px}
   .btn{
-    font:inherit;font-size:13px;padding:6px 12px;border-radius:6px;border:1px solid #cfd4da;background:#fff;cursor:pointer;
+    text-decoration:none;color:inherit;font:inherit;font-size:13px;padding:6px 12px;border-radius:6px;border:1px solid #cfd4da;background:#fff;cursor:pointer;
   }
   .btn:hover{background:#f3f4f6}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
   .btn.primary:hover{filter:brightness(.95)}
   .spacer{flex:1}
+  .print-help{
+    display:none;margin:12px auto 0;max-width:760px;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;
+    border-radius:10px;padding:12px 16px;font-size:14px;line-height:1.6;
+  }
+  .print-help.show{display:block}
+  .print-help b{display:block;margin-bottom:4px}
+  .print-help a{color:#c2410c;font-weight:700}
+  .print-help .x{float:right;border:0;background:none;font-size:18px;cursor:pointer;color:#9a3412}
   .hint{font-size:12px;color:var(--muted);padding:8px 16px 0;text-align:center}
 
   /* ---------- 頁面 ---------- */
@@ -127,6 +135,7 @@
 <body>
 
 <div class="toolbar">
+  <a class="btn" href="index.html" title="回到我的待辦">← 待辦</a>
   <h1>📅 大格子月曆</h1>
   <div class="nav">
     <button class="btn" id="prev" title="上個月">◀</button>
@@ -164,14 +173,31 @@
 </div>
 <div class="hint">點任何一格就能直接打字記事（自動存在這台裝置）。列印時請在列印對話框選「無邊界／邊界：無」、並勾選「背景圖形」。</div>
 
+<div class="print-help" id="printHelp" role="alert">
+  <button class="x" id="printHelpClose" aria-label="關閉">×</button>
+  <b>這個視窗不允許列印</b>
+  你可能是在預覽框（例如 Claude 的檔案預覽）裡開的，它會擋掉列印。請改成用一般瀏覽器開啟這個檔案：
+  <a id="openNew" href="#" target="_blank" rel="noopener">在新分頁開啟 ↗</a>，
+  或在電腦上把 <code>calendar.html</code> 拖進 Chrome／Safari，再按「列印／存成 PDF」（也可以按 <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>P</kbd>）。<br>
+  iPhone：用 Safari 打開 → 分享 → 列印，在預覽上用兩指放大即可存成 PDF。
+</div>
+
 <div class="pages" id="pages"></div>
 
 <script>
 (() => {
   const $ = id => document.getElementById(id);
   const STORE = "bigcal-notes-v1", PREF = "bigcal-prefs-v1";
-  const notes = JSON.parse(localStorage.getItem(STORE) || "{}");
-  const prefs = JSON.parse(localStorage.getItem(PREF) || "{}");
+  // 在沙盒預覽框裡 localStorage 會直接丟錯，改用記憶體暫存，避免整頁壞掉
+  const mem = {};
+  let canSave = true;
+  const store = {
+    get(k){ try { return localStorage.getItem(k); } catch(e){ canSave=false; return mem[k] ?? null; } },
+    set(k,v){ try { localStorage.setItem(k,v); } catch(e){ canSave=false; mem[k]=v; } }
+  };
+  const parse = s => { try { return JSON.parse(s || "{}") || {}; } catch(e){ return {}; } };
+  const notes = parse(store.get(STORE));
+  const prefs = parse(store.get(PREF));
 
   const MONTH_EN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   const DOW_ZH = ["日","一","二","三","四","五","六"];
@@ -330,7 +356,7 @@
       pw.appendChild(pg); wrap.appendChild(pw);
     }
     fit();
-    localStorage.setItem(PREF, JSON.stringify(S));
+    store.set(PREF, JSON.stringify(S));
   }
 
   // 螢幕上把整頁縮放到視窗寬度
@@ -350,7 +376,7 @@
     const el=e.target.closest(".note"); if(!el) return;
     const v=el.innerText.replace(/\n$/,"");
     if (v.trim()) notes[el.dataset.k]=v; else { delete notes[el.dataset.k]; if(!v) el.innerHTML=""; }
-    clearTimeout(t); t=setTimeout(()=>localStorage.setItem(STORE, JSON.stringify(notes)),300);
+    clearTimeout(t); t=setTimeout(()=>store.set(STORE, JSON.stringify(notes)),300);
   });
   // 貼上時只保留純文字
   $("pages").addEventListener("paste", e=>{
@@ -363,18 +389,36 @@
   $("prev").onclick=()=>shift(-1);
   $("next").onclick=()=>shift(1);
   $("todayBtn").onclick=()=>{S.year=now.getFullYear();S.month=now.getMonth();syncInputs();render();};
-  $("print").onclick=()=>window.print();
+  // 列印：在被沙盒擋住的預覽框裡 window.print() 會無聲失敗，
+  // 這時候 beforeprint 不會觸發，就改為顯示說明。
+  let printStarted=false;
+  window.addEventListener("beforeprint", ()=>{ printStarted=true; $("printHelp").classList.remove("show"); });
+  $("openNew").href = location.href;
+  $("printHelpClose").onclick=()=>$("printHelp").classList.remove("show");
+  $("print").onclick=()=>{
+    printStarted=false;
+    let threw=false;
+    try { window.print(); } catch(e){ threw=true; }
+    setTimeout(()=>{
+      if (!printStarted || threw){
+        $("printHelp").classList.add("show");
+        $("printHelp").scrollIntoView({behavior:"smooth",block:"center"});
+      }
+    }, 800);
+  };
   $("clear").onclick=()=>{
     const ks=[...document.querySelectorAll(".note")].map(n=>n.dataset.k).filter(k=>notes[k]);
     if(!ks.length) return alert("這幾頁沒有筆記。");
     if(!confirm(`要清除畫面上 ${ks.length} 則筆記嗎？`)) return;
-    ks.forEach(k=>delete notes[k]); localStorage.setItem(STORE, JSON.stringify(notes)); render();
+    ks.forEach(k=>delete notes[k]); store.set(STORE, JSON.stringify(notes)); render();
   };
   window.addEventListener("resize", fit);
   window.addEventListener("beforeprint", ()=>document.querySelectorAll(".page").forEach(p=>p.style.transform="none"));
   window.addEventListener("afterprint", fit);
 
   syncInputs(); render();
+  if (!canSave) document.querySelector(".hint").textContent =
+    "⚠️ 這個預覽視窗不能存資料，也不能列印。請用一般瀏覽器開啟這個檔案，筆記才會保存、才能列印。";
 })();
 </script>
 </body>

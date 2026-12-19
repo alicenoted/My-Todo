@@ -53,6 +53,12 @@
   .title-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
   h1{font-size:28px;font-weight:800;margin:0;letter-spacing:-.5px}
   .date-today{color:var(--muted);font-size:14px;font-weight:600}
+  .title-right{display:flex;align-items:center;gap:10px}
+  .cal-link{
+    font-size:13px;font-weight:700;color:var(--text);text-decoration:none;white-space:nowrap;
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;
+  }
+  .cal-link:active{opacity:.7}
   /* 群組 */
   .group{margin-top:18px}
   .group-head{display:flex;align-items:center;gap:8px;margin:0 4px 8px}
@@ -189,7 +195,10 @@
   <header>
     <div class="title-row">
       <h1>我的待辦</h1>
-      <span class="date-today" id="todayLabel"></span>
+      <span class="title-right">
+        <span class="date-today" id="todayLabel"></span>
+        <a class="cal-link" href="calendar.html" title="開啟大格子月曆（可列印）">📅 月曆</a>
+      </span>
     </div>
   </header>
 
