@@ -59,6 +59,35 @@
     display:flex;flex-direction:column;padding:10mm 10mm 9mm;overflow:hidden;
     transform-origin:top left;
   }
+  .month{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
+  .page.two{gap:8mm}
+  .page.two.stack{flex-direction:column}
+  .page.two.side{flex-direction:row}
+  .page.two .month+.month{position:relative}
+  .page.two.stack .month+.month::before,.page.two.side .month+.month::before{
+    content:"";position:absolute;border:0 dashed #d5d9de;
+  }
+  .page.two.stack .month+.month::before{left:0;right:0;top:-4mm;border-top-width:.25mm}
+  .page.two.side .month+.month::before{top:0;bottom:0;left:-4mm;border-left-width:.25mm}
+  .two .cal-head{margin-bottom:2.5mm}
+  .two .cal-month-num{font-size:12mm}
+  .two .cal-month-en{font-size:3.6mm;letter-spacing:.8mm}
+  .two .cal-year{font-size:2.9mm}
+  .two .mini-wrap{gap:4mm}
+  .two .mini{font-size:1.8mm}
+  .two .mini b{font-size:2.2mm}
+  .two .mini td{width:3.3mm;padding:0}
+  .two .dow{font-size:2.6mm;padding:1mm 0}
+  .two .dow small{font-size:1.7mm}
+  .two .cell{padding:.8mm 1.1mm}
+  .two .num{font-size:3.8mm}
+  .two .sub{font-size:1.9mm}
+  .two .note{font-size:2.3mm;margin-top:.5mm}
+  .two .lines .note{line-height:4mm;background-position:0 1.6mm;
+    background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(4mm - .2mm),#e5e7eb calc(4mm - .2mm),#e5e7eb 4mm)}
+  .two .memo{margin-top:2mm;min-height:9mm;padding:1mm 2mm}
+  .two .memo b{font-size:2.2mm}
+  .two .memo .note{font-size:2.4mm}
   .cal-head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:4mm;gap:6mm}
   .cal-title{display:flex;align-items:baseline;gap:4mm;line-height:1}
   .cal-month-num{font-size:20mm;font-weight:800;color:var(--accent);letter-spacing:-.5mm}
@@ -151,6 +180,9 @@
       <option value="6">連續 6 個月</option>
       <option value="12">全年 12 個月</option>
     </select>
+  </label>
+  <label>每張印
+    <select id="per"><option value="1">1 個月</option><option value="2">2 個月</option></select>
   </label>
   <label>每週從
     <select id="wkstart"><option value="0">星期日</option><option value="1">星期一</option></select>
@@ -260,7 +292,7 @@
   /* ---------- 初始值 ---------- */
   const now = new Date();
   const S = Object.assign({
-    year: now.getFullYear(), month: now.getMonth(), range:"1", wkstart:"0", paper:"A4", orient:"landscape",
+    year: now.getFullYear(), month: now.getMonth(), range:"1", per:"1", wkstart:"0", paper:"A4", orient:"landscape",
     lunar:true, hol:true, mini:true, lines:false, memo:true, accent:"#c2410c"
   }, prefs);
 
@@ -268,13 +300,13 @@
   for (let i=0;i<12;i++) mSel.add(new Option(`${i+1} 月`, i));
 
   function syncInputs(){
-    $("year").value=S.year; mSel.value=S.month; $("range").value=S.range; $("wkstart").value=S.wkstart;
+    $("year").value=S.year; mSel.value=S.month; $("range").value=S.range; $("per").value=S.per; $("wkstart").value=S.wkstart;
     $("paper").value=S.paper; $("orient").value=S.orient; $("lunar").checked=S.lunar; $("hol").checked=S.hol;
     $("mini").checked=S.mini; $("lines").checked=S.lines; $("memo").checked=S.memo; $("accent").value=S.accent;
   }
   function readInputs(){
     S.year = Math.min(2099, Math.max(1901, +$("year").value || now.getFullYear()));
-    S.month=+mSel.value; S.range=$("range").value; S.wkstart=$("wkstart").value; S.paper=$("paper").value;
+    S.month=+mSel.value; S.range=$("range").value; S.per=$("per").value; S.wkstart=$("wkstart").value; S.paper=$("paper").value;
     S.orient=$("orient").value; S.lunar=$("lunar").checked; S.hol=$("hol").checked; S.mini=$("mini").checked;
     S.lines=$("lines").checked; S.memo=$("memo").checked; S.accent=$("accent").value;
   }
@@ -295,7 +327,12 @@
       h+=`<td class="${w===0||w===6?"we":""}">${d}</td>`;
       if(++col%7===0 && d<days) h+="</tr><tr>";
     }
-    return h+"</tr></table></div>";
+    // 補滿 6 週，讓每個月的表頭高度一致（一張兩個月時才會對齊）
+    const rows=Math.ceil((lead+days)/7);
+    if (col%7) for(let i=col%7;i<7;i++) h+="<td></td>";
+    h+="</tr>";
+    for(let r=rows;r<6;r++) h+="<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>";
+    return h+"</table></div>";
   }
 
   function monthPage(y,m){
@@ -307,7 +344,7 @@
     const start=new Date(y,m,1-lead);
     const todayK=key(new Date());
 
-    let h=`<div class="cal-head">
+    let h=`<div class="month"><div class="cal-head">
       <div class="cal-title">
         <div class="cal-month-num">${m+1}</div>
         <div class="cal-month-txt"><div class="cal-month-en">${MONTH_EN[m]}</div><div class="cal-year">${y} 年 ・ 民國 ${y-1911} 年</div></div>
@@ -338,7 +375,7 @@
       const mk=`memo-${y}-${m+1}`;
       h+=`<div class="memo"><b>MEMO ・ 本月備忘</b><div class="note" contenteditable="true" data-k="${mk}" data-ph="">${esc(notes[mk]||"")}</div></div>`;
     }
-    return h;
+    return h+"</div>";
   }
 
   function render(){
@@ -346,13 +383,21 @@
     let [W,H]=PAPER[S.paper]; if (S.orient==="portrait") [W,H]=[H,W];
     $("page-size").textContent=`@page{size:${W}mm ${H}mm;margin:0} .page{width:${W}mm;height:${H}mm}`;
 
-    const n=+S.range, wrap=$("pages");
+    const per=+S.per;
+    const n=per===2 ? Math.max(2, +S.range) : +S.range;   // 一張兩個月時，「單月」也印兩個月
+    const wrap=$("pages");
     wrap.innerHTML="";
-    for(let i=0;i<n;i++){
-      const d=new Date(S.year,S.month+i,1);
+    for(let i=0;i<n;i+=per){
       const pw=document.createElement("div"); pw.className="page-wrap";
-      const pg=document.createElement("div"); pg.className="page";
-      pg.innerHTML=monthPage(d.getFullYear(),d.getMonth());
+      const pg=document.createElement("div");
+      pg.className="page"+(per===2 ? " two "+(S.orient==="portrait"?"stack":"side") : "");
+      let html="";
+      for(let j=0;j<per && i+j<n;j++){
+        const d=new Date(S.year,S.month+i+j,1);
+        html+=monthPage(d.getFullYear(),d.getMonth());
+      }
+      if (per===2 && n%2 && i+1>=n) html+='<div class="month"></div>';  // 奇數月數時最後半張留白
+      pg.innerHTML=html;
       pw.appendChild(pg); wrap.appendChild(pw);
     }
     fit();
@@ -385,9 +430,13 @@
   });
 
   document.querySelectorAll(".toolbar input,.toolbar select").forEach(el=>el.addEventListener("change",()=>{readInputs();render();}));
+  $("per").addEventListener("change",()=>{
+    $("orient").value = S.per==="2" ? "portrait" : "landscape";
+    readInputs(); render();
+  });
   const shift=n=>{const d=new Date(S.year,S.month+n,1);S.year=d.getFullYear();S.month=d.getMonth();syncInputs();render();};
-  $("prev").onclick=()=>shift(-1);
-  $("next").onclick=()=>shift(1);
+  $("prev").onclick=()=>shift(-(+S.per));
+  $("next").onclick=()=>shift(+S.per);
   $("todayBtn").onclick=()=>{S.year=now.getFullYear();S.month=now.getMonth();syncInputs();render();};
   // 列印：在被沙盒擋住的預覽框裡 window.print() 會無聲失敗，
   // 這時候 beforeprint 不會觸發，就改為顯示說明。
