@@ -125,6 +125,9 @@
   .cell.we .num,.cell.hol .num{color:var(--holiday)}
   .sub{font-size:2.3mm;color:var(--muted);text-align:right;line-height:1.25;padding-top:.3mm}
   .sub .h{color:var(--holiday);font-weight:700}
+  .sub .w{color:#2563eb;font-weight:700}
+  .cell.work{background:#fff}
+  .cell.work .num{color:var(--ink)}
   .sub .l1{color:var(--accent);font-weight:700}
   .cell.today{outline:.6mm solid var(--accent);outline-offset:-.6mm}
   .note{
@@ -171,7 +174,7 @@
     <button class="btn" id="todayBtn">本月</button>
     <button class="btn" id="next" title="下個月">▶</button>
   </div>
-  <label>年 <input type="number" id="year" min="1901" max="2099"></label>
+  <label>年 <select id="year"></select></label>
   <label>月 <select id="month"></select></label>
   <label>範圍
     <select id="range">
@@ -194,7 +197,7 @@
     <select id="orient"><option value="landscape">橫式</option><option value="portrait">直式</option></select>
   </label>
   <label><input type="checkbox" id="lunar" checked> 農曆</label>
-  <label><input type="checkbox" id="hol" checked> 國定假日</label>
+  <label><input type="checkbox" id="hol" checked> 放假日</label>
   <label><input type="checkbox" id="mini" checked> 前後月小月曆</label>
   <label><input type="checkbox" id="lines"> 格線</label>
   <label><input type="checkbox" id="memo" checked> 備忘欄</label>
@@ -203,7 +206,7 @@
   <button class="btn" id="clear">清除本頁筆記</button>
   <button class="btn primary" id="print">🖨 列印／存成 PDF</button>
 </div>
-<div class="hint">點任何一格就能直接打字記事（自動存在這台裝置）。列印時請在列印對話框選「無邊界／邊界：無」、並勾選「背景圖形」。</div>
+<div class="hint">放假日依人事行政總處「行政機關辦公日曆表」。點任何一格就能直接打字記事（自動存在這台裝置）。列印時請在列印對話框選「無邊界／邊界：無」、並勾選「背景圖形」。</div>
 
 <div class="print-help" id="printHelp" role="alert">
   <button class="x" id="printHelpClose" aria-label="關閉">×</button>
@@ -236,57 +239,55 @@
   const DOW_EN = ["SUN","MON","TUE","WED","THU","FRI","SAT"];
   const PAPER = { A4:[297,210], A3:[420,297], Letter:[279.4,215.9] }; // mm（橫式寬×高）
 
-  /* ---------- 農曆 ---------- */
-  const lunarFmt = new Intl.DateTimeFormat("zh-TW-u-ca-chinese",{year:"numeric",month:"long",day:"numeric"});
+  /* ---------- 官方放假日 ----------
+     來源：人事行政總處「中華民國政府行政機關辦公日曆表」（政府資料開放平台 dataset 14718）
+     格式：{ 年: { "MMDD": [是否放假 1/0, 備註] } }
+     這一段由 scripts/update_holidays.py 自動更新，請勿手動修改。 */
+  const OFFICIAL = /*OFFICIAL-BEGIN*/{"2025":{"0101":[1,"開國紀念日"],"0127":[1,"小年夜"],"0128":[1,"農曆除夕"],"0129":[1,"春節"],"0130":[1,"春節"],"0131":[1,"春節"],"0208":[0,"補行上班"],"0228":[1,"和平紀念日"],"0403":[1,"補假"],"0404":[1,"兒童節及民族掃墓節"],"0530":[1,"補假"],"0531":[1,"端午節"],"0928":[1,"孔子誕辰紀念日"],"0929":[1,"補假"],"1006":[1,"中秋節"],"1010":[1,"國慶日"],"1024":[1,"補假"],"1025":[1,"臺灣光復暨金門古寧頭大捷紀念日"],"1225":[1,"行憲紀念日"]},"2026":{"0101":[1,"開國紀念日"],"0215":[1,"小年夜"],"0216":[1,"農曆除夕"],"0217":[1,"春節"],"0218":[1,"春節"],"0219":[1,"春節"],"0220":[1,"補假"],"0227":[1,"補假"],"0228":[1,"和平紀念日"],"0403":[1,"補假"],"0404":[1,"兒童節"],"0405":[1,"清明節"],"0406":[1,"補假"],"0501":[1,"勞動節"],"0619":[1,"端午節"],"0925":[1,"中秋節"],"0928":[1,"孔子誕辰紀念日/教師節"],"1009":[1,"補假"],"1010":[1,"國慶日"],"1025":[1,"臺灣光復暨金門古寧頭大捷紀念日"],"1026":[1,"補假"],"1225":[1,"行憲紀念日"]},"2027":{"0101":[1,"開國紀念日"],"0204":[1,"小年夜"],"0205":[1,"農曆除夕"],"0206":[1,"春節"],"0207":[1,"春節"],"0208":[1,"春節"],"0209":[1,"補假"],"0210":[1,"補假"],"0228":[1,"和平紀念日"],"0301":[1,"補假"],"0404":[1,"兒童節"],"0405":[1,"清明節"],"0406":[1,"補假"],"0430":[1,"補假"],"0501":[1,"勞動節"],"0609":[1,"端午節"],"0915":[1,"中秋節"],"0928":[1,"孔子誕辰紀念日/教師節"],"1010":[1,"國慶日"],"1011":[1,"補假"],"1025":[1,"臺灣光復暨金門古寧頭大捷紀念日"],"1224":[1,"補假"],"1225":[1,"行憲紀念日"],"1231":[1,"補假"]}}/*OFFICIAL-END*/;
+  const YEARS = Object.keys(OFFICIAL).map(Number).sort((a,b)=>a-b);
+  const MIN_Y = YEARS[0], MAX_Y = YEARS[YEARS.length-1];
+  const SHORT = { "農曆除夕":"除夕", "孔子誕辰紀念日":"教師節", "孔子誕辰紀念日/教師節":"教師節",
+    "臺灣光復暨金門古寧頭大捷紀念日":"光復節", "兒童節及民族掃墓節":"兒童節・清明節", "補行上班":"補班" };
+  function official(d){
+    const y=OFFICIAL[d.getFullYear()]; if(!y) return null;
+    const r=y[String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")];
+    return r ? { off: r[0]===1, full: r[1], name: SHORT[r[1]] || r[1] } : null;
+  }
+
+  /* ---------- 農曆 ----------
+     不用瀏覽器內建的農曆（部分年份會差一天，例如 2027 春節），改用資料表。 */
+
+  // 農曆資料表（1900–2100 年），由天文演算產生：每年 5 碼 base36 =（春節距 1/1 天數<<17）|（閏月<<13）|各月大小月位元
+  const LUNAR_DATA="2dt5e3tp3m2yu1x27nt63l9hn2nkpn1w8ra3ctwq2hyl51nh3m34evm2ao853qwpx2t6x71z82z3fmi52kqjv1q7vt3799l2ghaq3wjo22ytr924vgt3laae2qcae1tfp13cu6s2hz8p1qbo234gb62algm3o2ej2t6xj1z7p23fo7u2njys1t809378092dms33tpqr2ys6j225i33ih7x2qctm1w9xx3cv502hykp1nhqr34fit2808d3o2eu2t6zx221ey3fn3m2ks6d1tave3a2bu2dqqd3qwlz2ys7q24yph3ih912qd3m1w7fp3cvqd2hxl61ks5z31me32atei3o2ga2t755221qq3ihci2krol1qmob378ln2dsq33qv1p2vz3h24yuh3lay12qefm1waat3cvfp2jsr13wity31kty27qut3o2qd2t7s92236a3ihzm2nl7q1qdzq34fh32dsra3tobe2vzdh24urt3l9op2qd1v1tfl73a0q32f5971ngpm31ld6281g53qwtg2w0951z98z3fo2d2kqi51qkdp34fjp2dz8q3tosy2ytut252dm3lave2qe8l1w8q63a0ra2f5bp1ngs234es227smd3o2sl2t64r1z6hj3cvcb2kqje1qe3a378tl2ec7m3tpw22ytd1251sb3ih572njjf1tisb3a0tp2f5gq1nhw234g422auxx3o3z92t6xh1z8313fmwm2hxh11qene379hl2gnte3tqj62ytra24ymu3ih5j2njkm1tcr93a15h2hxs91ksk331llf2808b3o2ej2qdsr1z87u3fn1m2krqd1qmve378sq2dtw53tpqt2vz1p225kd3ih852qcve1tdph3a2ed2hyyy1nogl31ms62811q3o2fq2t7051z8aa3fnbm2ksdh1te8a34eq32axzr3qvfv2vz2z225li3ihd62qd761w9453a1xh2f5aj1knff31l7v";
+  const LMONTH=["正月","二月","三月","四月","五月","六月","七月","八月","九月","十月","冬月","臘月"];
+  function lunarYearInfo(Y){
+    const v=parseInt(LUNAR_DATA.substr((Y-1900)*5,5),36);
+    return { ny: Date.UTC(Y,0,1)+(v>>>17)*864e5, leap:(v>>>13)&15, bits:v&8191 };
+  }
+  function lunarCalc(d){
+    const t=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());
+    let Y=d.getFullYear(), I=lunarYearInfo(Y);
+    if (t<I.ny){ Y--; I=lunarYearInfo(Y); }
+    let off=Math.round((t-I.ny)/864e5);
+    const n=I.leap?13:12;
+    for(let i=0;i<n;i++){
+      const len=(I.bits>>i)&1?30:29;
+      if(off<len){
+        let m=i+1, leap=false;
+        if(I.leap){ if(i===I.leap){m=I.leap;leap=true;} else if(i>I.leap) m=i; }
+        return { m, day:off+1, leap, month:(leap?"閏":"")+LMONTH[m-1] };
+      }
+      off-=len;
+    }
+  }
   const DAY_ZH = ["初一","初二","初三","初四","初五","初六","初七","初八","初九","初十",
     "十一","十二","十三","十四","十五","十六","十七","十八","十九","二十",
     "廿一","廿二","廿三","廿四","廿五","廿六","廿七","廿八","廿九","三十"];
   const lunarCache = new Map();
   function lunar(d){
-    const k = +d;
-    if (lunarCache.has(k)) return lunarCache.get(k);
-    let month="", day=0;
-    for (const p of lunarFmt.formatToParts(d)) {
-      if (p.type==="month") month=p.value;
-      if (p.type==="day") day=+p.value;
-    }
-    const leap = month.startsWith("閏");
-    const base = month.replace("閏","");
-    const MN = {"正月":1,"二月":2,"三月":3,"四月":4,"五月":5,"六月":6,"七月":7,"八月":8,"九月":9,"十月":10,"十一月":11,"冬月":11,"十二月":12,"臘月":12};
-    const r = { month, m: MN[base] || 0, day, leap, dayTxt: DAY_ZH[day-1] || "" };
-    lunarCache.set(k, r);
-    return r;
-  }
-
-  /* ---------- 節氣（只算清明，國定假日要用） ---------- */
-  const qingming = y => Math.floor((y%100)*0.2422 + (y>=2000?4.81:5.59)) - Math.floor((y%100)/4);
-
-  /* ---------- 國定假日（台灣，不含每年公告的補假／調整放假） ---------- */
-  const holCache = new Map();
-  function holidays(y){
-    if (holCache.has(y)) return holCache.get(y);
-    const map = {};
-    const add = (m,d,name) => { const k=`${m}-${d}`; map[k] = map[k] ? map[k]+"・"+name : name; };
-    add(1,1,"元旦");
-    add(2,28,"和平紀念日");
-    add(4,4,"兒童節");
-    add(4,qingming(y),"清明節");
-    add(5,1,"勞動節");
-    if (y>=2025){ add(9,28,"教師節"); add(10,25,"光復節"); add(12,25,"行憲紀念日"); }
-    add(10,10,"國慶日");
-    // 農曆節日：掃過去年 12 月到今年 12 月
-    for (let d=new Date(y,0,1); d.getFullYear()===y; d.setDate(d.getDate()+1)){
-      const L = lunar(new Date(d)), m=d.getMonth()+1, dd=d.getDate();
-      if (L.leap) continue;
-      if (L.m===1 && L.day<=3) add(m,dd, L.day===1?"春節":"春節");
-      if (L.m===5 && L.day===5) add(m,dd,"端午節");
-      if (L.m===8 && L.day===15) add(m,dd,"中秋節");
-      // 除夕：隔天是正月初一
-      const t=new Date(d); t.setDate(t.getDate()+1);
-      const Lt=lunar(t); if (Lt.m===1 && Lt.day===1 && !Lt.leap) add(m,dd,"除夕");
-    }
-    holCache.set(y,map);
-    return map;
+    const k=key(d);
+    if (!lunarCache.has(k)){ const r=lunarCalc(d); r.dayTxt=DAY_ZH[r.day-1]; lunarCache.set(k,r); }
+    return lunarCache.get(k);
   }
 
   /* ---------- 初始值 ---------- */
@@ -296,6 +297,8 @@
     lunar:true, hol:true, mini:true, lines:false, memo:true, accent:"#c2410c"
   }, prefs);
 
+  if (!YEARS.includes(+S.year)) { S.year = Math.min(MAX_Y, Math.max(MIN_Y, now.getFullYear())); }
+  for (const y of YEARS) $("year").add(new Option(`${y}（民國 ${y-1911}）`, y));
   const mSel = $("month");
   for (let i=0;i<12;i++) mSel.add(new Option(`${i+1} 月`, i));
 
@@ -305,7 +308,7 @@
     $("mini").checked=S.mini; $("lines").checked=S.lines; $("memo").checked=S.memo; $("accent").value=S.accent;
   }
   function readInputs(){
-    S.year = Math.min(2099, Math.max(1901, +$("year").value || now.getFullYear()));
+    S.year = +$("year").value;
     S.month=+mSel.value; S.range=$("range").value; S.per=$("per").value; S.wkstart=$("wkstart").value; S.paper=$("paper").value;
     S.orient=$("orient").value; S.lunar=$("lunar").checked; S.hol=$("hol").checked; S.mini=$("mini").checked;
     S.lines=$("lines").checked; S.memo=$("memo").checked; S.accent=$("accent").value;
@@ -359,14 +362,14 @@
     for(let i=0;i<weeks*7;i++){
       const d=new Date(start); d.setDate(start.getDate()+i);
       const k=key(d), w=d.getDay(), out=d.getMonth()!==m;
-      const hn = S.hol ? holidays(d.getFullYear())[`${d.getMonth()+1}-${d.getDate()}`] : "";
+      const of = S.hol ? official(d) : null;
       let sub="";
-      if (hn) sub+=`<div class="h">${hn}</div>`;
+      if (of) sub+=`<div class="${of.off?"h":"w"}" title="${esc(of.full)}">${esc(of.name)}</div>`;
       if (S.lunar){
         const L=lunar(d);
         sub+= L.day===1 ? `<div class="l1">${L.month}</div>` : `<div>${L.dayTxt}</div>`;
       }
-      const cls=["cell"]; if(w===0||w===6) cls.push("we"); if(out) cls.push("out"); if(hn) cls.push("hol"); if(k===todayK) cls.push("today");
+      const cls=["cell"]; if(w===0||w===6) cls.push("we"); if(out) cls.push("out"); if(of&&of.off) cls.push("hol"); if(of&&!of.off) cls.push("work"); if(k===todayK) cls.push("today");
       h+=`<div class="${cls.join(" ")}"><div class="top"><span class="num">${d.getDate()}</span><div class="sub">${sub}</div></div>`+
          (out?"":`<div class="note" contenteditable="true" data-k="${k}">${esc(notes[k]||"")}</div>`)+`</div>`;
     }
@@ -384,7 +387,8 @@
     $("page-size").textContent=`@page{size:${W}mm ${H}mm;margin:0} .page{width:${W}mm;height:${H}mm}`;
 
     const per=+S.per;
-    const n=per===2 ? Math.max(2, +S.range) : +S.range;   // 一張兩個月時，「單月」也印兩個月
+    const left=(MAX_Y-S.year)*12+(11-S.month)+1;            // 到最後一個有官方資料的月份還剩幾個月
+    const n=Math.min(left, per===2 ? Math.max(2, +S.range) : +S.range);   // 一張兩個月時，「單月」也印兩個月
     const wrap=$("pages");
     wrap.innerHTML="";
     for(let i=0;i<n;i+=per){
@@ -434,10 +438,15 @@
     $("orient").value = S.per==="2" ? "portrait" : "landscape";
     readInputs(); render();
   });
-  const shift=n=>{const d=new Date(S.year,S.month+n,1);S.year=d.getFullYear();S.month=d.getMonth();syncInputs();render();};
+  const shift=n=>{
+    let d=new Date(S.year,S.month+n,1);
+    if (d.getFullYear()<MIN_Y) d=new Date(MIN_Y,0,1);
+    if (d.getFullYear()>MAX_Y) d=new Date(MAX_Y,11,1);
+    S.year=d.getFullYear();S.month=d.getMonth();syncInputs();render();
+  };
   $("prev").onclick=()=>shift(-(+S.per));
   $("next").onclick=()=>shift(+S.per);
-  $("todayBtn").onclick=()=>{S.year=now.getFullYear();S.month=now.getMonth();syncInputs();render();};
+  $("todayBtn").onclick=()=>{S.year=now.getFullYear();S.month=now.getMonth();shift(0);};
   // 列印：在被沙盒擋住的預覽框裡 window.print() 會無聲失敗，
   // 這時候 beforeprint 不會觸發，就改為顯示說明。
   let printStarted=false;
