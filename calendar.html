@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大格子月曆（可列印）</title>
+<style id="page-size"></style>
+<style>
+  :root{
+    --accent:#c2410c;
+    --ink:#1f2328;
+    --muted:#6b7280;
+    --line:#cfd4da;
+    --weekend:#fbf7f4;
+    --holiday:#d92d20;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+    color:var(--ink);background:#eef0f3;
+  }
+
+  /* ---------- 控制列 ---------- */
+  .toolbar{
+    position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid #e3e6ea;
+    padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;
+  }
+  .toolbar h1{font-size:16px;margin:0 8px 0 0;font-weight:700}
+  .toolbar label{font-size:13px;color:#444;display:flex;align-items:center;gap:6px}
+  .toolbar select,.toolbar input[type=number]{
+    font:inherit;font-size:13px;padding:5px 8px;border:1px solid #cfd4da;border-radius:6px;background:#fff;
+  }
+  .toolbar input[type=number]{width:80px}
+  .toolbar input[type=color]{width:30px;height:26px;border:1px solid #cfd4da;border-radius:6px;padding:1px;background:#fff}
+  .nav{display:flex;gap:4px}
+  .btn{
+    font:inherit;font-size:13px;padding:6px 12px;border-radius:6px;border:1px solid #cfd4da;background:#fff;cursor:pointer;
+  }
+  .btn:hover{background:#f3f4f6}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{filter:brightness(.95)}
+  .spacer{flex:1}
+  .hint{font-size:12px;color:var(--muted);padding:8px 16px 0;text-align:center}
+
+  /* ---------- 頁面 ---------- */
+  .pages{padding:20px 16px 40px;display:flex;flex-direction:column;align-items:center;gap:24px}
+  .page-wrap{position:relative}
+  .page{
+    background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.12);
+    display:flex;flex-direction:column;padding:10mm 10mm 9mm;overflow:hidden;
+    transform-origin:top left;
+  }
+  .cal-head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:4mm;gap:6mm}
+  .cal-title{display:flex;align-items:baseline;gap:4mm;line-height:1}
+  .cal-month-num{font-size:20mm;font-weight:800;color:var(--accent);letter-spacing:-.5mm}
+  .cal-month-txt{display:flex;flex-direction:column;gap:1.5mm}
+  .cal-month-en{font-size:5mm;font-weight:700;letter-spacing:1.2mm;text-transform:uppercase}
+  .cal-year{font-size:4mm;color:var(--muted);letter-spacing:.6mm}
+  .mini-wrap{display:flex;gap:6mm}
+  .mini{font-size:2.3mm;color:var(--muted)}
+  .mini b{display:block;color:var(--ink);font-size:2.8mm;margin-bottom:.8mm}
+  .mini table{border-collapse:collapse}
+  .mini td{width:4.2mm;text-align:center;padding:.2mm 0}
+  .mini td.we{color:var(--holiday)}
+
+  .grid{
+    flex:1;display:grid;grid-template-columns:repeat(7,1fr);
+    border-top:.4mm solid var(--ink);border-left:.25mm solid var(--line);
+    min-height:0;
+  }
+  .dow{
+    font-size:3.2mm;font-weight:700;text-align:center;padding:1.6mm 0;
+    border-right:.25mm solid var(--line);border-bottom:.25mm solid var(--line);
+    letter-spacing:.5mm;
+  }
+  .dow small{display:block;font-weight:500;font-size:2.2mm;color:var(--muted);letter-spacing:.3mm;margin-top:.3mm}
+  .dow.we{color:var(--holiday)}
+  .cell{
+    position:relative;border-right:.25mm solid var(--line);border-bottom:.25mm solid var(--line);
+    padding:1.2mm 1.6mm;min-height:0;overflow:hidden;display:flex;flex-direction:column;
+  }
+  .cell.we{background:var(--weekend)}
+  .cell.out{background:#fafafa}
+  .cell.out .num,.cell.out .sub{opacity:.32}
+  .cell .top{display:flex;justify-content:space-between;align-items:flex-start;gap:1mm}
+  .num{font-size:5.2mm;font-weight:700;line-height:1}
+  .cell.we .num,.cell.hol .num{color:var(--holiday)}
+  .sub{font-size:2.3mm;color:var(--muted);text-align:right;line-height:1.25;padding-top:.3mm}
+  .sub .h{color:var(--holiday);font-weight:700}
+  .sub .l1{color:var(--accent);font-weight:700}
+  .cell.today{outline:.6mm solid var(--accent);outline-offset:-.6mm}
+  .note{
+    flex:1;margin-top:1mm;font-size:2.8mm;line-height:1.35;outline:none;white-space:pre-wrap;word-break:break-word;
+    cursor:text;border-radius:1mm;
+  }
+  .note:focus{background:rgba(194,65,12,.06)}
+  .note:empty::before{content:attr(data-ph);color:#c4c8cd}
+  @media print{.note:empty::before{content:none}}
+
+  .lines .note{
+    background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(5mm - .2mm),#e5e7eb calc(5mm - .2mm),#e5e7eb 5mm);
+    background-position:0 2.2mm;line-height:5mm;
+  }
+
+  .memo{
+    margin-top:3mm;border:.25mm solid var(--line);border-radius:1.5mm;padding:1.6mm 2.4mm;min-height:16mm;
+    display:flex;flex-direction:column;
+  }
+  .memo b{font-size:2.8mm;color:var(--accent);letter-spacing:.6mm}
+  .memo .note{font-size:3mm}
+  .foot{display:flex;justify-content:space-between;font-size:2.2mm;color:#a0a6ad;margin-top:2mm}
+
+  @media print{
+    body{background:#fff}
+    .toolbar,.hint{display:none !important}
+    .pages{padding:0;gap:0;display:block}
+    .page-wrap{width:auto !important;height:auto !important}
+    .page{box-shadow:none;transform:none !important;break-after:page;page-break-after:always}
+    .page-wrap:last-child .page{break-after:auto;page-break-after:auto}
+    .cell.today{outline:none}
+    .note:focus{background:none}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <h1>📅 大格子月曆</h1>
+  <div class="nav">
+    <button class="btn" id="prev" title="上個月">◀</button>
+    <button class="btn" id="todayBtn">本月</button>
+    <button class="btn" id="next" title="下個月">▶</button>
+  </div>
+  <label>年 <input type="number" id="year" min="1901" max="2099"></label>
+  <label>月 <select id="month"></select></label>
+  <label>範圍
+    <select id="range">
+      <option value="1">單月</option>
+      <option value="3">連續 3 個月</option>
+      <option value="6">連續 6 個月</option>
+      <option value="12">全年 12 個月</option>
+    </select>
+  </label>
+  <label>每週從
+    <select id="wkstart"><option value="0">星期日</option><option value="1">星期一</option></select>
+  </label>
+  <label>紙張
+    <select id="paper"><option value="A4">A4</option><option value="A3">A3</option><option value="Letter">Letter</option></select>
+  </label>
+  <label>方向
+    <select id="orient"><option value="landscape">橫式</option><option value="portrait">直式</option></select>
+  </label>
+  <label><input type="checkbox" id="lunar" checked> 農曆</label>
+  <label><input type="checkbox" id="hol" checked> 國定假日</label>
+  <label><input type="checkbox" id="mini" checked> 前後月小月曆</label>
+  <label><input type="checkbox" id="lines"> 格線</label>
+  <label><input type="checkbox" id="memo" checked> 備忘欄</label>
+  <label>主色 <input type="color" id="accent" value="#c2410c"></label>
+  <span class="spacer"></span>
+  <button class="btn" id="clear">清除本頁筆記</button>
+  <button class="btn primary" id="print">🖨 列印／存成 PDF</button>
+</div>
+<div class="hint">點任何一格就能直接打字記事（自動存在這台裝置）。列印時請在列印對話框選「無邊界／邊界：無」、並勾選「背景圖形」。</div>
+
+<div class="pages" id="pages"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const STORE = "bigcal-notes-v1", PREF = "bigcal-prefs-v1";
+  const notes = JSON.parse(localStorage.getItem(STORE) || "{}");
+  const prefs = JSON.parse(localStorage.getItem(PREF) || "{}");
+
+  const MONTH_EN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const DOW_ZH = ["日","一","二","三","四","五","六"];
+  const DOW_EN = ["SUN","MON","TUE","WED","THU","FRI","SAT"];
+  const PAPER = { A4:[297,210], A3:[420,297], Letter:[279.4,215.9] }; // mm（橫式寬×高）
+
+  /* ---------- 農曆 ---------- */
+  const lunarFmt = new Intl.DateTimeFormat("zh-TW-u-ca-chinese",{year:"numeric",month:"long",day:"numeric"});
+  const DAY_ZH = ["初一","初二","初三","初四","初五","初六","初七","初八","初九","初十",
+    "十一","十二","十三","十四","十五","十六","十七","十八","十九","二十",
+    "廿一","廿二","廿三","廿四","廿五","廿六","廿七","廿八","廿九","三十"];
+  const lunarCache = new Map();
+  function lunar(d){
+    const k = +d;
+    if (lunarCache.has(k)) return lunarCache.get(k);
+    let month="", day=0;
+    for (const p of lunarFmt.formatToParts(d)) {
+      if (p.type==="month") month=p.value;
+      if (p.type==="day") day=+p.value;
+    }
+    const leap = month.startsWith("閏");
+    const base = month.replace("閏","");
+    const MN = {"正月":1,"二月":2,"三月":3,"四月":4,"五月":5,"六月":6,"七月":7,"八月":8,"九月":9,"十月":10,"十一月":11,"冬月":11,"十二月":12,"臘月":12};
+    const r = { month, m: MN[base] || 0, day, leap, dayTxt: DAY_ZH[day-1] || "" };
+    lunarCache.set(k, r);
+    return r;
+  }
+
+  /* ---------- 節氣（只算清明，國定假日要用） ---------- */
+  const qingming = y => Math.floor((y%100)*0.2422 + (y>=2000?4.81:5.59)) - Math.floor((y%100)/4);
+
+  /* ---------- 國定假日（台灣，不含每年公告的補假／調整放假） ---------- */
+  const holCache = new Map();
+  function holidays(y){
+    if (holCache.has(y)) return holCache.get(y);
+    const map = {};
+    const add = (m,d,name) => { const k=`${m}-${d}`; map[k] = map[k] ? map[k]+"・"+name : name; };
+    add(1,1,"元旦");
+    add(2,28,"和平紀念日");
+    add(4,4,"兒童節");
+    add(4,qingming(y),"清明節");
+    add(5,1,"勞動節");
+    if (y>=2025){ add(9,28,"教師節"); add(10,25,"光復節"); add(12,25,"行憲紀念日"); }
+    add(10,10,"國慶日");
+    // 農曆節日：掃過去年 12 月到今年 12 月
+    for (let d=new Date(y,0,1); d.getFullYear()===y; d.setDate(d.getDate()+1)){
+      const L = lunar(new Date(d)), m=d.getMonth()+1, dd=d.getDate();
+      if (L.leap) continue;
+      if (L.m===1 && L.day<=3) add(m,dd, L.day===1?"春節":"春節");
+      if (L.m===5 && L.day===5) add(m,dd,"端午節");
+      if (L.m===8 && L.day===15) add(m,dd,"中秋節");
+      // 除夕：隔天是正月初一
+      const t=new Date(d); t.setDate(t.getDate()+1);
+      const Lt=lunar(t); if (Lt.m===1 && Lt.day===1 && !Lt.leap) add(m,dd,"除夕");
+    }
+    holCache.set(y,map);
+    return map;
+  }
+
+  /* ---------- 初始值 ---------- */
+  const now = new Date();
+  const S = Object.assign({
+    year: now.getFullYear(), month: now.getMonth(), range:"1", wkstart:"0", paper:"A4", orient:"landscape",
+    lunar:true, hol:true, mini:true, lines:false, memo:true, accent:"#c2410c"
+  }, prefs);
+
+  const mSel = $("month");
+  for (let i=0;i<12;i++) mSel.add(new Option(`${i+1} 月`, i));
+
+  function syncInputs(){
+    $("year").value=S.year; mSel.value=S.month; $("range").value=S.range; $("wkstart").value=S.wkstart;
+    $("paper").value=S.paper; $("orient").value=S.orient; $("lunar").checked=S.lunar; $("hol").checked=S.hol;
+    $("mini").checked=S.mini; $("lines").checked=S.lines; $("memo").checked=S.memo; $("accent").value=S.accent;
+  }
+  function readInputs(){
+    S.year = Math.min(2099, Math.max(1901, +$("year").value || now.getFullYear()));
+    S.month=+mSel.value; S.range=$("range").value; S.wkstart=$("wkstart").value; S.paper=$("paper").value;
+    S.orient=$("orient").value; S.lunar=$("lunar").checked; S.hol=$("hol").checked; S.mini=$("mini").checked;
+    S.lines=$("lines").checked; S.memo=$("memo").checked; S.accent=$("accent").value;
+  }
+
+  const key = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const esc = s => s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+  function miniCal(y,m,ws){
+    const first=new Date(y,m,1), days=new Date(y,m+1,0).getDate();
+    const lead=(first.getDay()-ws+7)%7;
+    let h=`<div class="mini"><b>${y}.${m+1}</b><table><tr>`;
+    for(let i=0;i<7;i++){const w=(i+ws)%7;h+=`<td class="${w===0||w===6?"we":""}">${DOW_ZH[w]}</td>`;}
+    h+="</tr><tr>";
+    let col=0;
+    for(let i=0;i<lead;i++){h+="<td></td>";col++;}
+    for(let d=1;d<=days;d++){
+      const w=(col+ws)%7;
+      h+=`<td class="${w===0||w===6?"we":""}">${d}</td>`;
+      if(++col%7===0 && d<days) h+="</tr><tr>";
+    }
+    return h+"</tr></table></div>";
+  }
+
+  function monthPage(y,m){
+    const ws=+S.wkstart;
+    const first=new Date(y,m,1);
+    const lead=(first.getDay()-ws+7)%7;
+    const days=new Date(y,m+1,0).getDate();
+    const weeks=Math.ceil((lead+days)/7);
+    const start=new Date(y,m,1-lead);
+    const todayK=key(new Date());
+
+    let h=`<div class="cal-head">
+      <div class="cal-title">
+        <div class="cal-month-num">${m+1}</div>
+        <div class="cal-month-txt"><div class="cal-month-en">${MONTH_EN[m]}</div><div class="cal-year">${y} 年 ・ 民國 ${y-1911} 年</div></div>
+      </div>`;
+    if (S.mini){
+      const p=new Date(y,m-1,1), n=new Date(y,m+1,1);
+      h+=`<div class="mini-wrap">${miniCal(p.getFullYear(),p.getMonth(),ws)}${miniCal(n.getFullYear(),n.getMonth(),ws)}</div>`;
+    }
+    h+=`</div><div class="grid${S.lines?" lines":""}" style="grid-template-rows:auto repeat(${weeks},1fr)">`;
+    for(let i=0;i<7;i++){const w=(i+ws)%7;h+=`<div class="dow${w===0||w===6?" we":""}">${DOW_ZH[w]}<small>${DOW_EN[w]}</small></div>`;}
+
+    for(let i=0;i<weeks*7;i++){
+      const d=new Date(start); d.setDate(start.getDate()+i);
+      const k=key(d), w=d.getDay(), out=d.getMonth()!==m;
+      const hn = S.hol ? holidays(d.getFullYear())[`${d.getMonth()+1}-${d.getDate()}`] : "";
+      let sub="";
+      if (hn) sub+=`<div class="h">${hn}</div>`;
+      if (S.lunar){
+        const L=lunar(d);
+        sub+= L.day===1 ? `<div class="l1">${L.month}</div>` : `<div>${L.dayTxt}</div>`;
+      }
+      const cls=["cell"]; if(w===0||w===6) cls.push("we"); if(out) cls.push("out"); if(hn) cls.push("hol"); if(k===todayK) cls.push("today");
+      h+=`<div class="${cls.join(" ")}"><div class="top"><span class="num">${d.getDate()}</span><div class="sub">${sub}</div></div>`+
+         (out?"":`<div class="note" contenteditable="true" data-k="${k}">${esc(notes[k]||"")}</div>`)+`</div>`;
+    }
+    h+="</div>";
+    if (S.memo){
+      const mk=`memo-${y}-${m+1}`;
+      h+=`<div class="memo"><b>MEMO ・ 本月備忘</b><div class="note" contenteditable="true" data-k="${mk}" data-ph="">${esc(notes[mk]||"")}</div></div>`;
+    }
+    return h;
+  }
+
+  function render(){
+    document.documentElement.style.setProperty("--accent", S.accent);
+    let [W,H]=PAPER[S.paper]; if (S.orient==="portrait") [W,H]=[H,W];
+    $("page-size").textContent=`@page{size:${W}mm ${H}mm;margin:0} .page{width:${W}mm;height:${H}mm}`;
+
+    const n=+S.range, wrap=$("pages");
+    wrap.innerHTML="";
+    for(let i=0;i<n;i++){
+      const d=new Date(S.year,S.month+i,1);
+      const pw=document.createElement("div"); pw.className="page-wrap";
+      const pg=document.createElement("div"); pg.className="page";
+      pg.innerHTML=monthPage(d.getFullYear(),d.getMonth());
+      pw.appendChild(pg); wrap.appendChild(pw);
+    }
+    fit();
+    localStorage.setItem(PREF, JSON.stringify(S));
+  }
+
+  // 螢幕上把整頁縮放到視窗寬度
+  function fit(){
+    const avail = Math.min(window.innerWidth-32, 1400);
+    document.querySelectorAll(".page-wrap").forEach(pw=>{
+      const pg=pw.firstChild; pg.style.transform="";
+      const w=pg.offsetWidth, h=pg.offsetHeight, s=Math.min(1, avail/w);
+      pg.style.transform=`scale(${s})`;
+      pw.style.width=w*s+"px"; pw.style.height=h*s+"px";
+    });
+  }
+
+  // 筆記存檔
+  let t;
+  $("pages").addEventListener("input", e=>{
+    const el=e.target.closest(".note"); if(!el) return;
+    const v=el.innerText.replace(/\n$/,"");
+    if (v.trim()) notes[el.dataset.k]=v; else { delete notes[el.dataset.k]; if(!v) el.innerHTML=""; }
+    clearTimeout(t); t=setTimeout(()=>localStorage.setItem(STORE, JSON.stringify(notes)),300);
+  });
+  // 貼上時只保留純文字
+  $("pages").addEventListener("paste", e=>{
+    if(!e.target.closest(".note")) return;
+    e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+  });
+
+  document.querySelectorAll(".toolbar input,.toolbar select").forEach(el=>el.addEventListener("change",()=>{readInputs();render();}));
+  const shift=n=>{const d=new Date(S.year,S.month+n,1);S.year=d.getFullYear();S.month=d.getMonth();syncInputs();render();};
+  $("prev").onclick=()=>shift(-1);
+  $("next").onclick=()=>shift(1);
+  $("todayBtn").onclick=()=>{S.year=now.getFullYear();S.month=now.getMonth();syncInputs();render();};
+  $("print").onclick=()=>window.print();
+  $("clear").onclick=()=>{
+    const ks=[...document.querySelectorAll(".note")].map(n=>n.dataset.k).filter(k=>notes[k]);
+    if(!ks.length) return alert("這幾頁沒有筆記。");
+    if(!confirm(`要清除畫面上 ${ks.length} 則筆記嗎？`)) return;
+    ks.forEach(k=>delete notes[k]); localStorage.setItem(STORE, JSON.stringify(notes)); render();
+  };
+  window.addEventListener("resize", fit);
+  window.addEventListener("beforeprint", ()=>document.querySelectorAll(".page").forEach(p=>p.style.transform="none"));
+  window.addEventListener("afterprint", fit);
+
+  syncInputs(); render();
+})();
+</script>
+</body>
+</html>

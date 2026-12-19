@@ -13,6 +13,8 @@
 - ✅ 完成的事**保留在「已完成」**，可回頭看，也能還原
 - 💾 **匯出／匯入備份**：把資料在 iPhone 和 Mac 之間搬
 
+另附：**[📅 大格子月曆（可列印）](https://alicenoted-coder.github.io/My-Todo/calendar.html)**（`calendar.html`）— 每格可直接打字記事、顯示農曆與台灣國定假日，可印 A4／A3／Letter、單月或整年。
+
 ---
 
 ## 在 Mac 上用（最快，馬上能用）
